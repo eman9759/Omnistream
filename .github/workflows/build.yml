@@ -1,0 +1,47 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build and Export IPA
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build and Archive
+        run: |
+          xcodebuild clean archive \
+            -project OmniStream.xcodeproj \
+            -scheme OmniStream \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/OmniStream.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Export Unsigned IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -r build/OmniStream.xcarchive/Products/Applications/OmniStream.app build/ipa/Payload/
+          cd build/ipa
+          zip -r ../OmniStream-Unsigned.ipa Payload
+          cd ../..
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OmniStream-IPA
+          path: build/OmniStream-Unsigned.ipa

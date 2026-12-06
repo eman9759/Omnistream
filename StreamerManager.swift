@@ -1,24 +1,48 @@
 import HaishinKit
 import Foundation
 import CoreMedia
+import AVFoundation
 
 class StreamerManager {
     var rtmpConnection = RTMPConnection()
     var rtmpStream: RTMPStream?
     
     func connect(url: String, streamKey: String) {
+        // In 1.9.x, event listening is handled via the EventDispatcher protocol
         rtmpConnection.addEventListener(.status, selector: #selector(rtmpStatusHandler), observer: self)
         rtmpConnection.connect(url)
+        
         rtmpStream = RTMPStream(connection: rtmpConnection)
-        rtmpStream?.videoSettings = [.width: 1920, .height: 1080, .bitrate: 4000000]
-        rtmpStream?.audioSettings = [.format: kAudioFormatMPEG4AAC, .channels: 2, .sampleRate: 44100, .bitrate: 128000]
+        
+        // HaishinKit 1.9.x uses strongly-typed settings structs
+        var videoSettings = VideoCodecSettings()
+        videoSettings.width = 1920
+        videoSettings.height = 1080
+        videoSettings.bitRate = 4000000
+        rtmpStream?.videoSettings = videoSettings
+        
+        var audioSettings = AudioCodecSettings()
+        audioSettings.bitRate = 128000
+        rtmpStream?.audioSettings = audioSettings
+        
         rtmpStream?.publish(streamKey)
     }
     
-    func appendVideo(sampleBuffer: CMSampleBuffer) { rtmpStream?.appendSampleBuffer(sampleBuffer, withType: .video) }
-    func appendAudio(sampleBuffer: CMSampleBuffer) { rtmpStream?.appendSampleBuffer(sampleBuffer, withType: .audio) }
+    // HaishinKit 1.9.x uses appendSampleBuffer with a specific media type
+    func appendVideo(sampleBuffer: CMSampleBuffer) {
+        rtmpStream?.appendSampleBuffer(sampleBuffer, withType: .video)
+    }
     
-    func disconnect() { rtmpStream?.close(); rtmpConnection.close() }
+    func appendAudio(sampleBuffer: CMSampleBuffer) {
+        rtmpStream?.appendSampleBuffer(sampleBuffer, withType: .audio)
+    }
     
-    @objc private func rtmpStatusHandler(_ notification: Notification) {}
+    func disconnect() {
+        rtmpStream?.close()
+        rtmpConnection.close()
+    }
+    
+    @objc private func rtmpStatusHandler(_ notification: Notification) {
+        // Handle connection status changes
+    }
 }

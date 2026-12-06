@@ -25,21 +25,42 @@ class VideoCompositor {
     }
     
     func composite(frontBuffer: CVPixelBuffer?, backBuffer: CVPixelBuffer?, layout: LayoutModel) -> CVPixelBuffer? {
-        guard var destinationBuffer: CVPixelBuffer? = nil,
-              CVPixelBufferPoolCreatePixelBuffer(nil, pixelBufferPool!, &destinationBuffer) == kCVReturnSuccess,
+        guard let pool = pixelBufferPool,
+              var destinationBuffer: CVPixelBuffer? = nil,
+              CVPixelBufferPoolCreatePixelBuffer(nil, pool, &destinationBuffer) == kCVReturnSuccess,
               let destBuffer = destinationBuffer else { return nil }
         
         var backImage = backBuffer.map { CIImage(cvPixelBuffer: $0) }.map { transform(image: $0, layout: layout.backLayout) }
         var frontImage = frontBuffer.map { CIImage(cvPixelBuffer: $0) }.map { transform(image: $0, layout: layout.frontLayout) }
         
+        let outputBounds = CGRect(x: 0, y: 0, width: outputWidth, height: outputHeight)
+        
+        // Use CIFilter to composite the images instead of CIImage.draw
+        var finalImage: CIImage?
+        
         if let back = backImage {
-            back.draw(in: CGRect(x: 0, y: 0, width: outputWidth, height: outputHeight), from: back.extent, operation: .copy, bounds: CGRect(x: 0, y: 0, width: outputWidth, height: outputHeight))
-        }
-        if let front = frontImage {
-            front.draw(in: CGRect(x: 0, y: 0, width: outputWidth, height: outputHeight), from: front.extent, operation: .sourceOver, bounds: CGRect(x: 0, y: 0, width: outputWidth, height: outputHeight))
+            finalImage = back.cropped(to: outputBounds)
         }
         
-        ciContext.render(backImage ?? frontImage ?? CIImage.empty(), to: destBuffer)
+        if let front = frontImage {
+            if let currentFinal = finalImage {
+                // Blend front over back
+                let blendFilter = CIFilter(name: "CISourceOverCompositing")!
+                blendFilter.setValue(front, forKey: kCIInputImageKey)
+                blendFilter.setValue(currentFinal, forKey: kCIInputBackgroundImageKey)
+                finalImage = blendFilter.outputImage?.cropped(to: outputBounds)
+            } else {
+                finalImage = front.cropped(to: outputBounds)
+            }
+        }
+        
+        // Render to destination pixel buffer
+        if let final = finalImage {
+            ciContext.render(final, to: destBuffer, bounds: outputBounds, colorSpace: CGColorSpaceCreateDeviceRGB())
+        } else {
+            ciContext.render(CIImage.empty(), to: destBuffer, bounds: outputBounds, colorSpace: CGColorSpaceCreateDeviceRGB())
+        }
+        
         return destBuffer
     }
     

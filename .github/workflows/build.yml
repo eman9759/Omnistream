@@ -25,7 +25,7 @@ jobs:
           xcodebuild clean archive \
             -project OmniStream.xcodeproj \
             -scheme OmniStream \
-            -configuration Release \
+            -configuration Debug \
             -destination 'generic/platform=iOS' \
             -archivePath build/OmniStream.xcarchive \
             CODE_SIGN_IDENTITY="" \

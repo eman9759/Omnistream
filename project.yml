@@ -1,0 +1,33 @@
+name: OmniStream
+options:
+  bundleIdPrefix: com.omnistream
+  deploymentTarget:
+    iOS: '16.0'
+  generateEmptyDirectories: true
+targets:
+  OmniStream:
+    type: application
+    platform: iOS
+    sources: 
+      - path: .
+        excludes:
+          - "project.yml"
+          - ".github/**"
+          - "README.md"
+          - ".gitignore"
+          - "ExportOptions.plist"
+    settings:
+      base:
+        INFOPLIST_FILE: Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.omnistream.app
+        PRODUCT_NAME: OmniStream
+        # Note: We disable strict code signing for the CI build to generate the file.
+        CODE_SIGN_IDENTITY: ""
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGNING_ALLOWED: "NO"
+    dependencies:
+      - package: HaishinKit
+packages:
+  HaishinKit:
+    url: https://github.com/shogo4405/HaishinKit.swift
+    from: 1.8.0
